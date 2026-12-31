@@ -32,6 +32,8 @@ class SpotyBot:
         else:
             self.config = Config.from_env(config_file)
         
+        self.last_error: Optional[str] = None  # why the last download_track failed
+        
         # Set up logging
         self._setup_logging()
         
@@ -164,6 +166,7 @@ class SpotyBot:
         Returns:
             True if download was successful, False otherwise
         """
+        self.last_error = None
         try:
             console.print(f"\n[bold blue]🎤 Processing track: {track_url}[/bold blue]")
             
@@ -192,6 +195,7 @@ class SpotyBot:
             
             # Download the track
             result = self.downloader.download_track(track_data)
+            self.last_error = result.error
             
             if show_summary:
                 self._show_download_summary(
@@ -202,6 +206,7 @@ class SpotyBot:
             return result.success
             
         except Exception as e:
+            self.last_error = str(e)
             console.print(f"[bold red]❌ Error downloading track: {e}[/bold red]")
             self.logger.error(f"Track download failed: {e}", exc_info=True)
             return False

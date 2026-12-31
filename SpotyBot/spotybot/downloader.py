@@ -5,6 +5,7 @@ Download manager using spotDL library
 import logging
 import asyncio
 import shutil
+import time
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Tuple
 from concurrent.futures import ThreadPoolExecutor
@@ -78,6 +79,23 @@ class SpotifyDownloader:
         )
         logger.debug(f"spotDL initialized with generate_lrc={spotdl_options.get('generate_lrc', False)}")
     
+    def _download_songs(self, songs: List[Song], attempts: int = 4) -> list:
+        """Download songs, retrying the failed ones.
+
+        YouTube intermittently answers 403; a new attempt gets a fresh stream URL.
+        """
+        results = list(self.spotdl.download_songs(songs))
+        for attempt in range(2, attempts + 1):
+            failed = [i for i, (_, path) in enumerate(results) if path is None]
+            if not failed:
+                break
+            logger.warning(f"{len(failed)} track(s) failed, attempt {attempt}/{attempts}")
+            time.sleep(2)
+            retried = self.spotdl.download_songs([songs[i] for i in failed])
+            for i, result in zip(failed, retried):
+                results[i] = result
+        return results
+
     def _add_position_prefix(self, file_path: Path, position: int, total: int) -> Path:
         """Rename a downloaded file to add a zero-padded position prefix.
 
@@ -239,7 +257,7 @@ class SpotifyDownloader:
             logger.info(f"Downloading: {track_name}")
             
             # Use spotDL's download_songs method which handles the async internally
-            results = self.spotdl.download_songs([song])
+            results = self._download_songs([song])
             
             if results and len(results) > 0:
                 song_result, file_path = results[0]
@@ -353,7 +371,7 @@ class SpotifyDownloader:
 
             try:
                 # Download the whole mini-batch concurrently via spotDL's thread pool
-                batch_download = self.spotdl.download_songs(songs)
+                batch_download = self._download_songs(songs)
                 batch_results = self._process_batch_results(valid_tracks, batch_download)
             except Exception as e:
                 logger.error(f"Batch download error: {e}")

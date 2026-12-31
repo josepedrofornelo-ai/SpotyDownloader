@@ -16,6 +16,9 @@ if ! command -v python3 &> /dev/null; then
     PYTHON_CMD="python"
 fi
 
+# Prefer the project's virtual environment, where the dependencies live
+[ -x ".venv/bin/python" ] && PYTHON_CMD=".venv/bin/python"
+
 # Check if spotybot_gui.py exists
 if [ ! -f "spotybot_gui.py" ]; then
     echo "❌ spotybot_gui.py not found in current directory"

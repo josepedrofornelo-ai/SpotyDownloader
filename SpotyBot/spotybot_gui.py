@@ -61,6 +61,7 @@ try:
     import customtkinter as ctk
     from tkinter import filedialog, messagebox
     from PIL import Image, ImageTk
+    from dotenv import dotenv_values
 except ImportError as e:
     print(f"Error: Required packages not installed. Run: pip install customtkinter pillow")
     sys.exit(1)
@@ -1044,7 +1045,7 @@ class ModernSpotyBotGUI(ctk.CTk):
                         self.current_track_name = track_name
                         item.progress = done / total * 100 if total else 0
 
-                    results = self.bot.download_album(url, use_async=False, show_summary=False, progress_callback=_album_cb)
+                    results = self.bot.downloader.download_album(url, use_async=False, progress_callback=_album_cb)
                     item.tracks_completed = sum(1 for r in results if r.success)
                     item.tracks_total = len(results)
                     self.log_status(f"💿 Downloaded {item.tracks_completed}/{item.tracks_total} tracks from album")
@@ -1058,7 +1059,7 @@ class ModernSpotyBotGUI(ctk.CTk):
                     item.tracks_total = 1
 
                     if item.tracks_completed == 0:
-                        raise Exception("Track download finished but no file was saved")
+                        raise Exception(self.bot.last_error or "Track download finished but no file was saved")
 
                     self.log_status("🎤 Track downloaded successfully")
                     self.log_status(f"📁 Saved to: {Path(item.settings['output_dir'])}")
@@ -1311,9 +1312,13 @@ Tracks: {stats['total_tracks']}"""
         output_path = Path(settings["output_dir"])
         output_path.mkdir(parents=True, exist_ok=True)
         
+        # Packaged app reads ~/.spotybot/.env; from source, the project's .env
+        env_dir = Path.home() / ".spotybot" if getattr(sys, 'frozen', False) else Path(__file__).resolve().parent
+        env = dotenv_values(env_dir / ".env")
+        
         return Config(
-            spotify_client_id="5a8524a2e621475d8cb57ef4900e4edb",
-            spotify_client_secret="6117d497466e42e494e377aa8b1f8312",
+            spotify_client_id=env.get("SPOTIFY_CLIENT_ID") or "",
+            spotify_client_secret=env.get("SPOTIFY_CLIENT_SECRET") or "",
             download_format=settings["format"],
             download_quality=settings["quality"],
             output_directory=output_path,
